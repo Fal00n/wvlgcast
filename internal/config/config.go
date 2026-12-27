@@ -32,30 +32,52 @@ type Settings struct {
 	TurnScreenOff bool `json:"turnScreenOff"`
 	PrintFPS      bool `json:"printFps"`
 
+	// Надёжность
+	AutoReconnect bool `json:"autoReconnect"` // переподключаться при обрыве связи
+
 	// Последнее состояние
 	SettingsMode string `json:"settingsMode"` // preset | manual
 	LastPreset   string `json:"lastPreset"`
 	LastMode     string `json:"lastMode"` // usb | wifi
 	LastSerial   string `json:"lastSerial"`
+
+	// Версия схемы настроек — для аккуратного добавления новых полей.
+	SettingsVersion int `json:"settingsVersion"`
 }
+
+// currentSettingsVersion — текущая версия схемы настроек.
+const currentSettingsVersion = 2
 
 // Default возвращает настройки по умолчанию.
 func Default() Settings {
 	return Settings{
-		MaxFPS:       60,
-		MaxSize:      1920,
-		VideoBitRate: "12M",
-		VideoCodec:   "h264",
-		Audio:        true,
-		AudioCodec:   "opus",
-		AudioBitRate: "128K",
-		WindowTitle:  "wvlgCast",
-		StayAwake:    true,
-		PrintFPS:     true,
-		SettingsMode: "preset",
-		LastPreset:   "smooth60",
-		LastMode:     "usb",
+		MaxFPS:        60,
+		MaxSize:       1920,
+		VideoBitRate:  "12M",
+		VideoCodec:    "h264",
+		Audio:         true,
+		AudioCodec:    "opus",
+		AudioBitRate:  "128K",
+		WindowTitle:   "wvlgCast",
+		StayAwake:     true,
+		PrintFPS:      true,
+		AutoReconnect: true,
+		SettingsMode:  "preset",
+		LastPreset:    "smooth60",
+		LastMode:      "usb",
+
+		SettingsVersion: currentSettingsVersion,
 	}
+}
+
+// migrate дополняет настройки значениями по умолчанию для полей,
+// которых не было в файле прошлой версии.
+func migrate(v Settings) Settings {
+	if v.SettingsVersion < 2 {
+		v.AutoReconnect = true
+	}
+	v.SettingsVersion = currentSettingsVersion
+	return v
 }
 
 // Store — потокобезопасное хранилище настроек с сохранением в файл.
@@ -71,7 +93,7 @@ func NewStore(path string) *Store {
 	if data, err := os.ReadFile(path); err == nil {
 		var loaded Settings
 		if json.Unmarshal(data, &loaded) == nil {
-			s.cur = loaded
+			s.cur = migrate(loaded)
 		}
 	}
 	return s

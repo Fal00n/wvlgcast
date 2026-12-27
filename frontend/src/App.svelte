@@ -40,7 +40,7 @@
 <div class="app">
   <aside class="side">
     <div class="brand">
-      <div class="brand-mark"><BrandMark size={20} /></div>
+      <BrandMark size={30} />
       <div>
         <div class="brand-name">wvlg<b>Cast</b></div>
         <div class="brand-sub">экран телефона</div>

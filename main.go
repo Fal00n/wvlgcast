@@ -3,6 +3,8 @@ package main
 import (
 	"embed"
 
+	"github.com/Fal00n/wvlgcast/internal/singleinstance"
+
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
@@ -16,6 +18,16 @@ var assets embed.FS
 var bins embed.FS
 
 func main() {
+	// Второй экземпляр не нужен: он мешает первому работать с adb и scrcpy.
+	already, release, mErr := singleinstance.Acquire("wvlgCast-single-instance")
+	if mErr == nil && already {
+		singleinstance.Notice("wvlgCast", "Приложение уже запущено.\n\nВторое окно открыть нельзя.")
+		return
+	}
+	if release != nil {
+		defer release()
+	}
+
 	app := NewApp(bins)
 
 	err := wails.Run(&options.App{
@@ -32,8 +44,8 @@ func main() {
 			// Заголовок окна следует теме Windows — как и сам интерфейс.
 			Theme: windows.SystemDefault,
 		},
-		OnStartup:        app.startup,
-		OnShutdown:       app.shutdown,
+		OnStartup:  app.startup,
+		OnShutdown: app.shutdown,
 		Bind: []interface{}{
 			app,
 		},

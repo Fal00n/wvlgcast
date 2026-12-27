@@ -73,6 +73,11 @@ func (m *Manager) Devices() ([]types.Device, error) {
 	if err != nil {
 		return nil, err
 	}
+	return parseDevices(out), nil
+}
+
+// parseDevices разбирает вывод `adb devices -l`.
+func parseDevices(out string) []types.Device {
 	var devs []types.Device
 	for _, line := range strings.Split(out, "\n") {
 		line = strings.TrimSpace(line)
@@ -106,7 +111,7 @@ func (m *Manager) Devices() ([]types.Device, error) {
 		}
 		devs = append(devs, d)
 	}
-	return devs, nil
+	return devs
 }
 
 // MdnsServices возвращает сервисы, найденные через mDNS.
@@ -115,6 +120,11 @@ func (m *Manager) MdnsServices() ([]types.MdnsService, error) {
 	if err != nil {
 		return nil, err
 	}
+	return parseMdns(out), nil
+}
+
+// parseMdns разбирает вывод `adb mdns services`.
+func parseMdns(out string) []types.MdnsService {
 	var svcs []types.MdnsService
 	for _, line := range strings.Split(out, "\n") {
 		line = strings.TrimSpace(line)
@@ -127,7 +137,16 @@ func (m *Manager) MdnsServices() ([]types.MdnsService, error) {
 		}
 		svcs = append(svcs, types.MdnsService{Name: fields[0], Service: fields[1], Address: fields[2]})
 	}
-	return svcs, nil
+	return svcs
+}
+
+// State спрашивает у adb состояние конкретного устройства ("device", "offline" и т. п.).
+func (m *Manager) State(serial string) (string, error) {
+	out, err := m.run(8*time.Second, "-s", serial, "get-state")
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(out), nil
 }
 
 // Pair выполняет сопряжение с адресом (ip:port) по коду.

@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/Fal00n/wvlgcast/internal/adb"
 	"github.com/Fal00n/wvlgcast/internal/config"
@@ -22,6 +23,9 @@ import (
 // appVersion — версия приложения для интерфейса.
 const appVersion = "0.1.0"
 
+// maxAutoRetries — сколько раз пробуем переподключиться при обрыве связи.
+const maxAutoRetries = 3
+
 // App — бэкенд приложения, методы которого доступны интерфейсу.
 type App struct {
 	ctx context.Context
@@ -36,6 +40,13 @@ type App struct {
 	status  types.Status
 	ready   bool
 	initErr string
+
+	// Автопереподключение
+	lastSerial     string
+	lastSettings   config.Settings
+	userStopped    bool
+	autoRetry      int
+	reconnectTimer *time.Timer
 }
 
 // NewApp создаёт приложение с встроенными бинарниками.
@@ -50,6 +61,7 @@ func (a *App) startup(ctx context.Context) {
 	log := logging.New(paths.LogPath(), 500)
 	a.log = log
 	log.Subscribe(func(line types.LogLine) {
+		defer func() { _ = recover() }()
 		if a.ctx != nil {
 			wailsruntime.EventsEmit(a.ctx, "log", line)
 		}
@@ -86,6 +98,14 @@ func (a *App) startup(ctx context.Context) {
 
 // shutdown вызывается Wails при закрытии приложения.
 func (a *App) shutdown(ctx context.Context) {
+	a.mu.Lock()
+	a.userStopped = true
+	if a.reconnectTimer != nil {
+		a.reconnectTimer.Stop()
+		a.reconnectTimer = nil
+	}
+	a.mu.Unlock()
+
 	if a.sess != nil && a.sess.Running() {
 		a.sess.Stop()
 	}
@@ -118,17 +138,155 @@ func (a *App) requireReady() error {
 	return nil
 }
 
+// onSessionExit вызывается, когда процесс scrcpy завершился.
 func (a *App) onSessionExit(err error) {
 	if a.sess != nil && a.sess.Running() {
 		return
 	}
-	if err != nil {
-		a.log.Error("scrcpy завершился: %v", err)
-		a.setStatus(func(s *types.Status) { s.State = "error"; s.Error = err.Error(); s.Fps = 0 })
-	} else {
-		a.log.Info("scrcpy закрыт")
+
+	a.mu.Lock()
+	stopped := a.userStopped
+	serial := a.lastSerial
+	settings := a.lastSettings
+	a.mu.Unlock()
+
+	if err == nil {
+		if a.log != nil {
+			a.log.Info("scrcpy закрыт")
+		}
 		a.setStatus(func(s *types.Status) { s.State = "idle"; s.Fps = 0 })
+		return
 	}
+
+	if a.log != nil {
+		a.log.Error("scrcpy завершился: %v", err)
+	}
+	a.setStatus(func(s *types.Status) { s.State = "error"; s.Error = err.Error(); s.Fps = 0 })
+
+	if stopped || !settings.AutoReconnect || serial == "" {
+		return
+	}
+	a.scheduleReconnect()
+}
+
+// scheduleReconnect планирует следующую попытку переподключения.
+func (a *App) scheduleReconnect() {
+	a.mu.Lock()
+	if a.userStopped || !a.lastSettings.AutoReconnect || a.lastSerial == "" {
+		a.mu.Unlock()
+		return
+	}
+	if a.autoRetry >= maxAutoRetries {
+		a.mu.Unlock()
+		if a.log != nil {
+			a.log.Warn("Переподключение остановлено после %d попыток", maxAutoRetries)
+		}
+		return
+	}
+	a.autoRetry++
+	n := a.autoRetry
+	delay := time.Duration(n) * 2 * time.Second
+	if a.reconnectTimer != nil {
+		a.reconnectTimer.Stop()
+	}
+	a.reconnectTimer = time.AfterFunc(delay, a.retryMirror)
+	a.mu.Unlock()
+
+	if a.log != nil {
+		a.log.Warn("Попытка переподключения %d из %d через %s", n, maxAutoRetries, delay)
+	}
+}
+
+// retryMirror повторяет запуск трансляции.
+func (a *App) retryMirror() {
+	a.mu.Lock()
+	serial := a.lastSerial
+	settings := a.lastSettings
+	stopped := a.userStopped
+	a.mu.Unlock()
+
+	if stopped || serial == "" || a.sess == nil || a.sess.Running() {
+		return
+	}
+	if a.log != nil {
+		a.log.Info("Переподключаюсь к %s", serial)
+	}
+	a.setStatus(func(s *types.Status) { s.State = "connecting"; s.Error = ""; s.Fps = 0 })
+
+	if err := a.sess.Start(serial, settings); err != nil {
+		if a.log != nil {
+			a.log.Error("Не удалось переподключиться: %v", err)
+		}
+		a.setStatus(func(s *types.Status) { s.State = "error"; s.Error = err.Error() })
+		a.scheduleReconnect()
+		return
+	}
+	a.setStatus(func(s *types.Status) { s.State = "mirroring" })
+}
+
+// pickDevice выбирает рабочее устройство, когда serial не задан.
+// Сначала пробует то, которым пользовались в прошлый раз, затем — тот же
+// способ подключения, затем остальные. Для каждого устройства проверяет,
+// что оно действительно отвечает, чтобы не схватить мёртвый линк.
+func (a *App) pickDevice() (string, error) {
+	devs, err := a.adb.Devices()
+	if err != nil {
+		return "", err
+	}
+
+	var cands []types.Device
+	for _, d := range devs {
+		if d.State == "device" {
+			cands = append(cands, d)
+		}
+	}
+	if len(cands) == 0 {
+		return "", fmt.Errorf("не найдено подключённое устройство")
+	}
+
+	s := a.store.Get()
+	want := "usb"
+	if s.LastMode == "wifi" {
+		want = "tcpip"
+	}
+
+	seen := map[string]bool{}
+	var order []types.Device
+	add := func(d types.Device) {
+		if !seen[d.Serial] {
+			seen[d.Serial] = true
+			order = append(order, d)
+		}
+	}
+	for _, d := range cands {
+		if d.Serial == s.LastSerial {
+			add(d)
+		}
+	}
+	for _, d := range cands {
+		if d.Transport == want {
+			add(d)
+		}
+	}
+	for _, d := range cands {
+		add(d)
+	}
+
+	for _, d := range order {
+		st, err := a.adb.State(d.Serial)
+		if err != nil || st != "device" {
+			continue
+		}
+		if len(order) > 1 && a.log != nil {
+			a.log.Info("Выбрано устройство %s (%s)", d.Serial, d.Transport)
+		}
+		return d.Serial, nil
+	}
+
+	if a.log != nil {
+		a.log.Warn("Ни одно устройство не ответило, беру %s", order[0].Serial)
+	}
+	return order[0].Serial, nil
 }
 
 // --- Методы, доступные интерфейсу ---
@@ -184,6 +342,8 @@ func (a *App) ApplyPreset(id string) (config.Settings, error) {
 	applied.StayAwake = cur.StayAwake
 	applied.TurnScreenOff = cur.TurnScreenOff
 	applied.PrintFPS = cur.PrintFPS
+	applied.AutoReconnect = cur.AutoReconnect
+	applied.SettingsVersion = cur.SettingsVersion
 	applied.SettingsMode = "preset"
 	applied.LastPreset = id
 	applied.LastMode = cur.LastMode
@@ -240,6 +400,7 @@ func (a *App) DisconnectDevice(addr string) error {
 }
 
 // StartMirror запускает трансляцию для устройства serial.
+// Пустая строка — выбрать устройство автоматически.
 func (a *App) StartMirror(serial string) error {
 	if err := a.requireReady(); err != nil {
 		return err
@@ -248,22 +409,15 @@ func (a *App) StartMirror(serial string) error {
 		return fmt.Errorf("трансляция уже запущена")
 	}
 
-	mode := "usb"
 	if serial == "" {
-		devs, err := a.adb.Devices()
+		picked, err := a.pickDevice()
 		if err != nil {
 			return err
 		}
-		for _, d := range devs {
-			if d.State == "device" {
-				serial = d.Serial
-				break
-			}
-		}
-		if serial == "" {
-			return fmt.Errorf("не найдено подключённое устройство")
-		}
+		serial = picked
 	}
+
+	mode := "usb"
 	if containsColon(serial) {
 		mode = "wifi"
 	}
@@ -272,6 +426,17 @@ func (a *App) StartMirror(serial string) error {
 	settings.LastSerial = serial
 	settings.LastMode = mode
 	_ = a.store.Set(settings)
+
+	a.mu.Lock()
+	a.userStopped = false
+	a.autoRetry = 0
+	a.lastSerial = serial
+	a.lastSettings = settings
+	if a.reconnectTimer != nil {
+		a.reconnectTimer.Stop()
+		a.reconnectTimer = nil
+	}
+	a.mu.Unlock()
 
 	a.setStatus(func(s *types.Status) {
 		s.State = "connecting"
@@ -293,6 +458,14 @@ func (a *App) StartMirror(serial string) error {
 
 // StopMirror останавливает трансляцию.
 func (a *App) StopMirror() error {
+	a.mu.Lock()
+	a.userStopped = true
+	if a.reconnectTimer != nil {
+		a.reconnectTimer.Stop()
+		a.reconnectTimer = nil
+	}
+	a.mu.Unlock()
+
 	if a.sess == nil {
 		return nil
 	}

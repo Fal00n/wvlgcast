@@ -32,9 +32,7 @@
 
 <section class="card">
   <div class="card-body rowline" style="gap:16px">
-    <div class="brand-mark" style="width:52px;height:52px;border-radius:12px">
-      <BrandMark size={30} />
-    </div>
+    <BrandMark size={52} />
     <div>
       <div style="font-size:19px;font-weight:600;letter-spacing:-.02em">wvlgCast</div>
       <div class="k">версия {version}</div>

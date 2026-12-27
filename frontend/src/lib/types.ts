@@ -25,10 +25,12 @@ export interface Settings {
   stayAwake: boolean
   turnScreenOff: boolean
   printFps: boolean
+  autoReconnect: boolean
   settingsMode: string // preset | manual
   lastPreset: string
   lastMode: string
   lastSerial: string
+  settingsVersion: number
 }
 
 export interface Preset {
@@ -79,9 +81,11 @@ export function emptySettings(): Settings {
     stayAwake: true,
     turnScreenOff: false,
     printFps: true,
+    autoReconnect: true,
     settingsMode: 'preset',
     lastPreset: 'smooth60',
     lastMode: 'usb',
     lastSerial: '',
+    settingsVersion: 2,
   }
 }

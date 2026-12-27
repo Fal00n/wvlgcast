@@ -1,12 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" role="img" aria-label="wvlgCast">
-  <!-- Знак: телефон с экраном-плеером и волны трансляции. -->
-  <rect width="32" height="32" rx="9" fill="#c8c2b6"/>
-  <g stroke="#0c0c0e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none">
-    <rect x="14" y="5.8" width="8.8" height="16.4" rx="2.7"/>
-    <path d="M17 19h2.4"/>
-    <path d="M7 25h.01"/>
-    <path d="M7 22.4a2.6 2.6 0 0 1 2.6 2.6"/>
-    <path d="M7 20a5 5 0 0 1 5 5"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="wvlgCast">
+  <!-- Основа — знак wvlg: акцентный квадрат и «w». Размер и положение «w» не меняются. -->
+  <rect width="64" height="64" rx="14" fill="#c8c2b6"/>
+  <text x="32" y="46" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="43" fill="#0c0c0e">w</text>
+
+  <!-- Символика приложения: телефон (15×20, радиус 4.2, отступы по 6) с волнами трансляции.
+       Значок wi-fi по центру, просветы между линиями одинаковые: 1.5.
+       Радиусы дуг 3.7 и 7, толщина 1.8, точка 1.3. -->
+  <g transform="translate(43,38)">
+    <rect width="15" height="20" rx="4.2" fill="#0c0c0e"/>
+    <path d="M5.6 4h3.8" stroke="#c8c2b6" stroke-width="1.6" stroke-linecap="round"/>
+    <g stroke="#c8c2b6" stroke-width="1.8" stroke-linecap="round" fill="none">
+      <path d="M4.88 12.73a3.7 3.7 0 0 1 5.24 0"/>
+      <path d="M2.55 10.4a7 7 0 0 1 9.9 0"/>
+    </g>
+    <circle cx="7.5" cy="15.35" r="1.3" fill="#c8c2b6"/>
   </g>
-  <path d="M17 11.3 20 13.6 17 15.9Z" fill="#0c0c0e"/>
 </svg>

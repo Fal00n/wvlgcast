@@ -10,8 +10,9 @@
     maxFps: 60, maxSize: 1920, videoBitRate: '12M', videoCodec: 'h264',
     audio: true, audioCodec: 'opus', audioBitRate: '128K',
     windowTitle: 'wvlgCast', borderless: false, fullscreen: false, alwaysOnTop: false,
-    stayAwake: true, turnScreenOff: false, printFps: true,
-    settingsMode: 'preset', lastPreset: 'smooth60', lastMode: 'wifi', lastSerial: ''
+    stayAwake: true, turnScreenOff: false, printFps: true, autoReconnect: true,
+    settingsMode: 'preset', lastPreset: 'smooth60', lastMode: 'wifi', lastSerial: '',
+    settingsVersion: 2
   };
 
   function mk(id, name, desc, over) {

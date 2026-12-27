@@ -15,6 +15,7 @@ import (
 
 	"github.com/Fal00n/wvlgcast/internal/config"
 	"github.com/Fal00n/wvlgcast/internal/logging"
+	"github.com/Fal00n/wvlgcast/internal/safe"
 	"github.com/Fal00n/wvlgcast/internal/scrcpy"
 )
 
@@ -80,15 +81,15 @@ func (s *Session) Start(serial string, settings config.Settings) error {
 	s.running = true
 	s.mu.Unlock()
 
-	go func() {
+	safe.Go(s.log, "чтение вывода scrcpy", func() {
 		sc := bufio.NewScanner(pr)
 		sc.Buffer(make([]byte, 64*1024), 1024*1024)
 		for sc.Scan() {
 			s.handleLine(sc.Text())
 		}
-	}()
+	})
 
-	go func() {
+	safe.Go(s.log, "ожидание scrcpy", func() {
 		err := cmd.Wait()
 		_ = pw.Close()
 		s.mu.Lock()
@@ -98,7 +99,7 @@ func (s *Session) Start(serial string, settings config.Settings) error {
 		if s.OnExit != nil {
 			s.OnExit(err)
 		}
-	}()
+	})
 
 	return nil
 }

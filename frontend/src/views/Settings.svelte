@@ -178,6 +178,7 @@
       <ToggleRow label="Не гасить экран телефона" desc="Телефон не уйдёт в сон, пока идёт трансляция" icon="eye" checked={data.settings.stayAwake} onchange={(v) => setOpt({ stayAwake: v })} />
       <ToggleRow label="Гасить экран телефона" desc="Экран телефона гаснет, на ПК картинка остаётся" icon="moon" checked={data.settings.turnScreenOff} onchange={(v) => setOpt({ turnScreenOff: v })} />
       <ToggleRow label="Показывать кадры в секунду" desc="Пишет FPS в журнал, чтобы видеть плавность" icon="gauge" checked={data.settings.printFps} onchange={(v) => setOpt({ printFps: v })} />
+      <ToggleRow label="Переподключаться при обрыве" desc="Если связь прервётся, приложение само попробует снова" icon="refresh" checked={data.settings.autoReconnect} onchange={(v) => setOpt({ autoReconnect: v })} />
     </div>
   </section>
 </div>
