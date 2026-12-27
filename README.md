@@ -19,6 +19,19 @@
 - **Svelte + Vite + TypeScript** — интерфейс.
 - Внутри используются официальные `adb` (platform-tools) и `scrcpy` (Apache-2.0).
 
+## Сборка из исходников
+Нужны: **Go 1.21+**, **Node.js 18+**, **Wails CLI** и **Git**.
+
+1. Скачать компоненты (scrcpy + adb) в папку `bin/`:
+   ```
+   powershell -ExecutionPolicy Bypass -File tools\fetch-deps.ps1
+   ```
+2. Собрать приложение:
+   ```
+   wails build
+   ```
+Готовый файл — `build\bin\wvlgcast.exe`.
+
 ## Статус
 Активная разработка. Релизы появятся в разделе **Releases**.
 
