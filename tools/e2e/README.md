@@ -14,7 +14,7 @@
 Ни одной внешней библиотеки не нужно — только Node.
 
 ```powershell
-cd C:\Users\user\Documents\wvlgCast
+cd <папка с проектом>
 node tools/e2e/run.mjs                 # полный прогон
 node tools/e2e/run.mjs --no-build      # без пересборки интерфейса
 node tools/e2e/run.mjs --scenario=views,sweep
