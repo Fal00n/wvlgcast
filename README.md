@@ -32,6 +32,19 @@
    ```
 Готовый файл — `build\bin\wvlgcast.exe`.
 
+## Проверка интерфейса
+Интерфейс можно смотреть в обычном браузере, без сборки приложения. В `frontend`:
+
+```
+npm run build
+node tools/preview.mjs
+npm run preview
+```
+
+Открыть `http://localhost:4173/_frame.html`. Страница показывает ту же сборку внутри рамки
+1100×740 со заглушкой окружения Wails (`tools/shim.js`) и тестовыми данными.
+Параметры: `?theme=light|dark`, `?state=idle|connecting|mirroring`, `?w=` `?h=` — размер окна.
+
 ## Статус
 Активная разработка. Релизы появятся в разделе **Releases**.
 

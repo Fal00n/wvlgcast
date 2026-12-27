@@ -19,6 +19,9 @@ import (
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
+// appVersion — версия приложения для интерфейса.
+const appVersion = "0.1.0"
+
 // App — бэкенд приложения, методы которого доступны интерфейсу.
 type App struct {
 	ctx context.Context
@@ -312,6 +315,18 @@ func (a *App) ClearLogs() {
 		a.log.Clear()
 	}
 }
+
+// CopyText кладёт текст в буфер обмена Windows.
+func (a *App) CopyText(text string) error {
+	if a.ctx == nil {
+		return fmt.Errorf("приложение ещё инициализируется")
+	}
+	wailsruntime.ClipboardSetText(a.ctx, text)
+	return nil
+}
+
+// Version возвращает версию приложения.
+func (a *App) Version() string { return appVersion }
 
 func containsColon(s string) bool {
 	for _, r := range s {
