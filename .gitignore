@@ -1,0 +1,28 @@
+# === Go ===
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# === Wails ===
+build/bin/
+build/windows/
+frontend/node_modules/
+frontend/dist/
+wailsjs/
+
+# === Встраиваемые бинарники (тянутся скриптом, не в git) ===
+/bin/*.exe
+/bin/*.dll
+/bin/*
+!/bin/.gitkeep
+
+# === OS / IDE ===
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
