@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { fly, fade } from 'svelte/transition'
   import Sprite from './components/Sprite.svelte'
   import Icon from './components/Icon.svelte'
   import BrandMark from './components/BrandMark.svelte'
@@ -12,6 +13,10 @@
   import About from './views/About.svelte'
   import { data, ui, goto, init, dismiss, type View } from './lib/store.svelte'
   import { theme, cycleTheme, themeLabel, initTheme } from './lib/theme.svelte'
+
+  // Движение уважает системную настройку «уменьшить анимацию».
+  const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+  const dur = (ms: number) => (calm ? 0 : ms)
 
   const nav: { id: View; label: string; icon: string; group?: string }[] = [
     { id: 'home', label: 'Главный', icon: 'home' },
@@ -52,7 +57,7 @@
         {#if item.group && (i === 0 || nav[i - 1].group !== item.group)}
           <div class="nav-label">{item.group}</div>
         {/if}
-        <button class="nav-item" class:active={ui.view === item.id} onclick={() => goto(item.id)}>
+        <button class={['nav-item', ui.view === item.id && 'active']} onclick={() => goto(item.id)}>
           <Icon name={item.icon} size="sm" />
           <span>{item.label}</span>
           {#if item.id === 'session' && running}
@@ -103,7 +108,9 @@
 
 <div class="toasts">
   {#each ui.toasts as t (t.id)}
-    <div class="toast {t.kind}" role="status">
+    <div class="toast {t.kind}" role="status"
+         in:fly={{ y: dur(10), duration: dur(220) }}
+         out:fade={{ duration: dur(160) }}>
       <Icon name={t.kind === 'ok' ? 'check' : 'alert'} size="sm" />
       <span>{t.text}</span>
       <button class="iconbtn" style="width:22px;height:22px" aria-label="Закрыть" onclick={() => dismiss(t.id)}>

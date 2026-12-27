@@ -41,7 +41,7 @@
 
   <div class="card-body" style="border-top:1px solid var(--line)">
     <div class="hero-big">
-      <span class="n">{data.status.fps > 0 ? Math.round(data.status.fps) : '—'}</span>
+      <span class={['n', data.status.fps <= 0 && 'idle']}>{Math.round(data.status.fps)}</span>
       <span class="u">кадров в секунду</span>
     </div>
     <div class="kpi-bar mt16"><span style="width:{Math.min(100, (data.status.fps / Math.max(1, data.settings.maxFps || 120)) * 100)}%"></span></div>
@@ -75,7 +75,7 @@
   <div class="card-body">
     <div class="chips">
       {#each data.presets as p (p.id)}
-        <button class="chip" class:on={data.settings.lastPreset === p.id} onclick={() => applyPreset(p.id)} disabled={ui.busy}>
+        <button class={['chip', data.settings.lastPreset === p.id && 'on']} onclick={() => applyPreset(p.id)} disabled={ui.busy}>
           {p.name} · {sizeName(p.settings.maxSize)} · {bitrateNum(p.settings.videoBitRate)}М
         </button>
       {/each}

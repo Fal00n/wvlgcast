@@ -77,6 +77,11 @@ func (m *Manager) Devices() ([]types.Device, error) {
 }
 
 // parseDevices разбирает вывод `adb devices -l`.
+//
+// Способ подключения определяем по нескольким признакам, потому что одного
+// двоеточия мало: телефон по Wi-Fi виден и как «адрес:порт», и как имя
+// mDNS-службы вида `adb-XXXX-YYYY._adb-tls-connect._tcp` — в нём двоеточия
+// нет, и раньше он попадал в разряд «по кабелю».
 func parseDevices(out string) []types.Device {
 	var devs []types.Device
 	for _, line := range strings.Split(out, "\n") {
@@ -89,12 +94,9 @@ func parseDevices(out string) []types.Device {
 			continue
 		}
 		d := types.Device{Serial: fields[0], State: fields[1]}
-		if strings.Contains(d.Serial, ":") {
-			d.Transport = "tcpip"
-			d.Address = d.Serial
-		} else {
-			d.Transport = "usb"
-		}
+		isNet := looksLikeNetworkSerial(d.Serial)
+		sawUSB := false
+
 		for _, f := range fields[2:] {
 			k, v, ok := strings.Cut(f, ":")
 			if !ok {
@@ -102,16 +104,56 @@ func parseDevices(out string) []types.Device {
 			}
 			switch k {
 			case "model":
-				d.Model = v
+				d.Model = prettifyModel(v)
 			case "product":
 				d.Product = v
 			case "usb":
-				d.Transport = "usb"
+				sawUSB = true
+			case "transport":
+				switch v {
+				case "usb":
+					sawUSB = true
+				case "tcpip":
+					isNet = true
+				}
 			}
+		}
+
+		if sawUSB {
+			d.Transport = "usb"
+		} else if isNet {
+			d.Transport = "tcpip"
+			if strings.Contains(d.Serial, ":") {
+				d.Address = d.Serial
+			}
+		} else {
+			d.Transport = "usb"
 		}
 		devs = append(devs, d)
 	}
 	return devs
+}
+
+// looksLikeNetworkSerial отличает сетевое подключение от кабельного.
+func looksLikeNetworkSerial(serial string) bool {
+	if strings.Contains(serial, ":") { // ip:port
+		return true
+	}
+	// Имя службы mDNS: adb-R5GL..-xxxx._adb-tls-connect._tcp
+	return strings.Contains(serial, "_tcp") || strings.Contains(serial, "_adb-tls")
+}
+
+// prettifyModel делает имя модели читаемым: adb отдаёт подчёркивания вместо
+// пробелов. У Samsung коды вида SM_S948B получают обратно дефис.
+func prettifyModel(v string) string {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return v
+	}
+	if strings.HasPrefix(v, "SM_") {
+		return "SM-" + strings.ReplaceAll(strings.TrimPrefix(v, "SM_"), "_", " ")
+	}
+	return strings.ReplaceAll(v, "_", " ")
 }
 
 // MdnsServices возвращает сервисы, найденные через mDNS.

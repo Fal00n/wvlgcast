@@ -18,7 +18,7 @@ R5GL0000001            device usb:1-1 product:m3qxxx model:SM_S948B device:m3q t
 	if usb.Serial != "R5GL0000001" || usb.State != "device" || usb.Transport != "usb" {
 		t.Errorf("usb-устройство разобрано неверно: %+v", usb)
 	}
-	if usb.Model != "SM_S948B" || usb.Product != "m3qxxx" {
+	if usb.Model != "SM-S948B" || usb.Product != "m3qxxx" {
 		t.Errorf("поля usb-устройства разобраны неверно: %+v", usb)
 	}
 
@@ -38,6 +38,52 @@ R5GL0000001            device usb:1-1 product:m3qxxx model:SM_S948B device:m3q t
 func TestParseDevicesEmpty(t *testing.T) {
 	if devs := parseDevices("List of devices attached\n\n"); len(devs) != 0 {
 		t.Errorf("ожидался пустой список, получено %+v", devs)
+	}
+}
+
+// Настоящий вывод телефона по Wi-Fi: две записи об одном устройстве,
+// у второй серийник — имя mDNS-службы, без двоеточия и порта.
+func TestParseDevicesRealWifi(t *testing.T) {
+	out := `List of devices attached
+192.168.1.50:39609     device product:m3qxxx model:SM_S948B device:m3q transport_id:2
+adb-R5GL0000001-3r4VMu._adb-tls-connect._tcp device product:m3qxxx model:SM_S948B device:m3q transport_id:1
+`
+	devs := parseDevices(out)
+	if len(devs) != 2 {
+		t.Fatalf("получено %d устройств, ожидалось 2", len(devs))
+	}
+	if devs[0].Transport != "tcpip" || devs[0].Address != "192.168.1.50:39609" {
+		t.Errorf("запись с адресом распознана неверно: %+v", devs[0])
+	}
+	// Ключевое: запись по имени mDNS тоже считается сетевой, а не кабельной.
+	if devs[1].Transport != "tcpip" {
+		t.Errorf("mDNS-запись принята за кабель: %+v", devs[1])
+	}
+	if devs[1].Model != "SM-S948B" {
+		t.Errorf("модель во второй записи: %q", devs[1].Model)
+	}
+}
+
+func TestParseDevicesUsbHasPriority(t *testing.T) {
+	out := "R5GL0000001 device usb:1-1 product:m3qxxx model:SM_S948B transport:usb\n"
+	devs := parseDevices(out)
+	if len(devs) != 1 || devs[0].Transport != "usb" {
+		t.Fatalf("кабельная запись распознана неверно: %+v", devs)
+	}
+}
+
+func TestPrettifyModel(t *testing.T) {
+	cases := map[string]string{
+		"SM_S948B":    "SM-S948B",
+		"Pixel_8_Pro": "Pixel 8 Pro",
+		"Nexus_5X":    "Nexus 5X",
+		"":            "",
+		"model":       "model",
+	}
+	for in, want := range cases {
+		if got := prettifyModel(in); got != want {
+			t.Errorf("prettifyModel(%q) = %q, ожидалось %q", in, got, want)
+		}
 	}
 }
 

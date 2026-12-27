@@ -33,6 +33,6 @@ export const api = {
   copyText: (text: string) => Go.CopyText(text) as Promise<void>,
   version: () => Go.Version() as Promise<string>,
 
-  onStatus: (fn: (s: Status) => void) => EventsOn('status', fn as (s: never) => void),
-  onLog: (fn: (l: LogLine) => void) => EventsOn('log', fn as (l: never) => void),
+  onStatus: (fn: (s: Status) => void) => EventsOn('status', fn as (...data: any[]) => void),
+  onLog: (fn: (l: LogLine) => void) => EventsOn('log', fn as (...data: any[]) => void),
 }

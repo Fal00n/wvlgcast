@@ -71,7 +71,7 @@
     <div class="card-body" style="border-top:1px solid var(--line)">
       <div class="grid2">
         {#each data.presets as p (p.id)}
-          <button class="preset" class:on={data.settings.lastPreset === p.id} onclick={() => pickPreset(p.id)} disabled={ui.busy}>
+          <button class={['preset', data.settings.lastPreset === p.id && 'on']} onclick={() => pickPreset(p.id)} disabled={ui.busy}>
             <div class="preset-head">
               <span class="preset-name">{p.name}</span>
               <Icon name="check" size="sm" cls="pick" />

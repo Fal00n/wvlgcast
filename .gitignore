@@ -28,3 +28,6 @@ Thumbs.db
 .idea/
 .vscode/
 *.log
+
+# === Проверка интерфейса (снимки и отчёты) ===
+tools/e2e/out/

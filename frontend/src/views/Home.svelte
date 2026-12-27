@@ -8,7 +8,7 @@
   let running = $derived(data.status.state === 'mirroring')
   let connecting = $derived(data.status.state === 'connecting')
   let active = $derived(running || connecting)
-  let mode = $derived(data.settings.lastMode === 'wifi' ? 'wifi' : 'usb')
+  let mode: 'wifi' | 'usb' = $derived(data.settings.lastMode === 'wifi' ? 'wifi' : 'usb')
 </script>
 
 <header class="phead">
@@ -68,7 +68,7 @@
 <div class="kpis">
   <div class="kpi">
     <div class="kpi-label"><Icon name="gauge" size="sm" />Кадры в секунду</div>
-    <div class="kpi-value">{data.status.fps > 0 ? Math.round(data.status.fps) : '—'}<span class="unit">FPS</span></div>
+    <div class={['kpi-value', data.status.fps <= 0 && 'idle']}>{Math.round(data.status.fps)}<span class="unit">FPS</span></div>
   </div>
   <div class="kpi">
     <div class="kpi-label"><Icon name="monitor" size="sm" />Разрешение</div>
@@ -102,7 +102,7 @@
         <Icon name="wifi" size="sm" />
         <span class="rname">По Wi-Fi</span>
         <span class="rspacer"></span>
-        <span class="rmeta">без проводов, нужна «Отладка по Wi-Fi»</span>
+        <span class="rmeta">без проводов, по одной сети</span>
         <Icon name="arrow-right" size="sm" />
       </button>
     </div>

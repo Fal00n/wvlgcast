@@ -19,8 +19,16 @@ function resolve(mode: ThemeMode): Resolved {
 
 function apply() {
   const r = resolve(theme.mode)
-  document.documentElement.dataset.theme = r
-  document.documentElement.style.colorScheme = r
+  const root = document.documentElement
+  const changed = root.dataset.theme !== r
+  root.dataset.theme = r
+  root.style.colorScheme = r
+  // Плавная смена оформления: включаем переходы только на время смены,
+  // чтобы они не мешали остальному движению в интерфейсе.
+  if (changed) {
+    root.classList.add('theme-anim')
+    window.setTimeout(() => root.classList.remove('theme-anim'), 260)
+  }
 }
 
 export const theme = $state({ mode: read() as ThemeMode, resolved: 'dark' as Resolved })
